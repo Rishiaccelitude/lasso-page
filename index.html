@@ -1,0 +1,453 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lasso</title>
+<link rel="icon" type="image/svg+xml" href="lasso-logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+<style>
+  /* Flowroom is deliberately a light world (docs/decisions.md): single-theme, painted explicitly. */
+  :root {
+    color-scheme: light;
+    --paper: #F1E8D7; --card: #FCF8EF; --ink: #2B2117; --body: #4E4234; --muted: #7A6A54; --faint: #A5947B;
+    --hairline: #DDD0BA; --pine: #49633C; --pine-wash: rgba(92,122,76,.10);
+    --sienna: #C06A41; --sienna-wash: rgba(192,106,65,.07);
+    --gold: #A97E2C; --gold-wash: rgba(169,126,44,.08);
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --sans: Inter, -apple-system, system-ui, sans-serif;
+    --serif: Fraunces, Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  .stage { scroll-margin-top: 24px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .stage { opacity: 0; transform: translateY(16px); transition: opacity .55s ease-out, transform .55s ease-out; }
+    .stage.in { opacity: 1; transform: none; }
+  }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 var(--sans); }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 24px 96px; }
+
+  /* ---------- gallery narration (meta layer) ---------- */
+  .hero { min-height: 92vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 72px 0 40px; }
+  .hero .brand { justify-content: center; }
+  .hero .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+  .hero .knot { width: 30px; height: 30px; border: 2px solid var(--pine); border-radius: 50%; position: relative; }
+  .hero .knot::after { content: ""; position: absolute; inset: 6px; border: 2px solid var(--pine); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+  .hero .wordmark { font: 800 21px var(--serif); letter-spacing: -0.02em; color: var(--pine); }
+  .hero h1 { font: 600 clamp(44px, 6.5vw, 62px)/1.08 var(--serif); letter-spacing: -0.018em; margin: 0 0 16px; max-width: 16ch; text-wrap: balance; }
+  .hero p { color: var(--body); max-width: 54ch; margin: 0 0 6px; font-size: 17.5px; }
+  .hero .loop { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; font-size: 14px; color: var(--muted); }
+  .hero .loop b { color: var(--pine); font-weight: 600; }
+  .hero .loop span.arrow { color: var(--faint); }
+
+  /* hero demo: show, don't tell */
+  .herodemo { position: relative; margin: 26px auto 0; width: 100%; max-width: 620px; text-align: left; }
+  .hd-term { position: relative; z-index: 1; }
+  .hd-prompt, .hd-held { opacity: 0; transition: opacity .3s ease-out; }
+  .herodemo[data-step="1"] .hd-prompt,
+  .herodemo[data-step="2"] .hd-prompt, .herodemo[data-step="3"] .hd-prompt,
+  .herodemo[data-step="4"] .hd-prompt, .herodemo[data-step="5"] .hd-prompt { opacity: 1; }
+  .herodemo[data-step="2"] .hd-held, .herodemo[data-step="3"] .hd-held,
+  .herodemo[data-step="4"] .hd-held, .herodemo[data-step="5"] .hd-held { opacity: 1; }
+  .hd-lock { position: relative; z-index: 2; margin: -18px 0 0 34px; background: var(--card); border: 1px solid var(--pine); border-radius: 12px; box-shadow: 0 18px 48px -12px rgba(35,40,25,.3); overflow: hidden; opacity: 0; transform: translateY(10px); transition: opacity .35s ease-out, transform .35s ease-out; }
+  .herodemo[data-step="3"] .hd-lock, .herodemo[data-step="4"] .hd-lock, .herodemo[data-step="5"] .hd-lock { opacity: 1; transform: none; }
+  .hd-lock .lp-head { display: flex; align-items: center; gap: 8px; background: var(--pine); color: #F7F3E8; font-size: 12.5px; font-weight: 600; padding: 7px 14px; }
+  .hd-body { padding: 13px 16px 14px; font-size: 13.5px; }
+  .hd-label { color: var(--faint); font-size: 12.5px; margin-bottom: 5px; }
+  .hd-ans { min-height: 21px; }
+  .hd-caret { display: inline-block; width: 1.5px; height: 14px; background: var(--pine); vertical-align: -2px; }
+  .herodemo[data-step="5"] .hd-a1, .herodemo[data-step="5"] .hd-a2 { opacity: 0; }
+  .hd-a1, .hd-a2 { transition: opacity .3s ease-out; }
+  .herodemo[data-step="4"] .hd-a2 { border-bottom: 2px solid var(--gold); padding-bottom: 1px; }
+  .hd-gm { max-height: 0; overflow: hidden; transition: max-height .4s ease-out; }
+  .herodemo[data-step="4"] .hd-gm { max-height: 160px; }
+  .hd-note { font-size: 12.5px; margin-top: 7px; padding-left: 10px; border-left: 2px solid var(--hairline); color: var(--muted); }
+  .hd-note.ok { border-color: var(--pine); color: var(--pine); }
+  .hd-note.vague { border-color: var(--gold); }
+  .hd-note.miss { border-color: var(--hairline); font-style: italic; color: var(--faint); }
+  .hd-note b { color: var(--ink); }
+  .hd-cite { display: block; font: 400 11px var(--mono); color: var(--faint); }
+  .hd-foot { margin-top: 11px; font-size: 12.5px; min-height: 19px; position: relative; }
+  .hd-rewrite, .hd-pass { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .3s ease-out; }
+  .hd-rewrite { color: var(--sienna); }
+  .hd-pass { color: var(--pine); font-weight: 600; }
+  .herodemo[data-step="4"] .hd-rewrite { opacity: 1; }
+  .herodemo[data-step="5"] .hd-pass { opacity: 1; }
+  .hd-step { position: relative; height: 20px; margin-top: 14px; text-align: center; font-size: 13px; color: var(--muted); }
+  .hd-step span { position: absolute; left: 0; right: 0; opacity: 0; transition: opacity .3s ease-out; }
+  .herodemo[data-step="0"] .hd-s0, .herodemo[data-step="1"] .hd-s0 { opacity: 1; }
+  .herodemo[data-step="2"] .hd-s2 { opacity: 1; }
+  .herodemo[data-step="3"] .hd-s3 { opacity: 1; }
+  .herodemo[data-step="4"] .hd-s4 { opacity: 1; }
+  .herodemo[data-step="5"] .hd-s5 { opacity: 1; }
+
+
+  /* session rhythm: gates appear for minutes, vanish for hours */
+  .rhythm { display: flex; align-items: center; margin: 52px auto 0; width: 100%; max-width: 680px; text-align: left; }
+  .rhythm .r-node { flex: none; font-size: 12px; line-height: 1.25; white-space: nowrap; }
+  .r-start { background: #2A231A; color: #D8CDBB; font-family: var(--mono); font-size: 11.5px; border-radius: 8px; padding: 7px 13px; }
+  .r-flow { flex: 1; min-width: 34px; border-top: 1.5px dashed #D8CBB2; position: relative; }
+  .r-flow.long { flex: 2.4; }
+  .r-flow i { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--faint); font-style: normal; white-space: nowrap; letter-spacing: .01em; }
+  .r-gate { position: relative; background: var(--card); border: 1.5px solid var(--pine); color: var(--pine); border-radius: 9px; padding: 5px 13px; font-weight: 600; text-align: center; }
+  .r-gate small { display: block; font-weight: 400; color: var(--muted); font-size: 10.5px; }
+  .r-skip { position: absolute; top: calc(100% + 13px); left: 50%; transform: translateX(-50%); color: var(--sienna); font-size: 10.5px; font-weight: 500; white-space: nowrap; }
+  .r-skip::before { content: ""; position: absolute; bottom: calc(100% + 2px); left: 50%; height: 9px; border-left: 1.5px dotted var(--sienna); opacity: .7; }
+  .r-merge { background: var(--pine); border: 1.5px solid var(--pine); color: #F7F3E8; border-radius: 9px; padding: 6px 13px; font-weight: 600; }
+  .rhythm-cap { text-align: center; font-size: 13px; color: var(--muted); margin: 22px 0 0; }
+  @media (max-width: 640px) {
+    .rhythm { flex-wrap: wrap; gap: 10px 8px; justify-content: center; }
+    .r-flow { display: none; }
+    .r-skip { display: none; }
+  }
+
+  /* takeover moment */
+  .desk { position: relative; padding: 26px 20px 30px; background: var(--paper); }
+  .behind { filter: blur(1.5px) saturate(.7); opacity: .55; pointer-events: none; }
+  .termcard { background: #2A231A; color: #D8CDBB; border-radius: 10px; padding: 14px 16px; font: 400 12.5px/1.7 var(--mono); max-width: 540px; }
+  .termcard .p { color: #A79A72; }
+  .lockpop { position: relative; margin: -34px auto 0; max-width: 560px; background: var(--card); border: 1px solid var(--pine); border-radius: 12px; box-shadow: 0 18px 48px -12px rgba(35,40,25,.35); overflow: hidden; }
+  .lockpop .lp-head { display: flex; align-items: center; gap: 8px; background: var(--pine); color: #F7F3E8; font-size: 12.5px; font-weight: 600; padding: 8px 14px; }
+  .lockpop .lp-body { padding: 14px 16px; font-size: 13.5px; }
+  .lockpop .lp-body p { margin: 0 0 8px; }
+  .rulechips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .rulechip { font-size: 12.5px; border: 1px solid var(--hairline); background: var(--card); border-radius: 10px; padding: 5px 12px; color: var(--muted); }
+  .rulechip b { color: var(--ink); font-weight: 600; }
+  .rulechip.warn { border-color: var(--sienna); } .rulechip.warn b { color: var(--sienna); }
+
+  /* closed-book strip */
+  .closedbook { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: 12.5px; }
+  .closedbook .cb-lbl { font-weight: 600; color: var(--ink); }
+  .withheld { border: 1px dashed var(--hairline); border-radius: 10px; padding: 3px 11px; color: var(--faint); background: var(--paper); }
+  .withheld s { text-decoration-color: var(--faint); text-decoration-thickness: 1px; }
+
+  .stage { margin-top: 108px; }
+  .stage-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+  .stage-head .n { display: none; }
+  .stage-head h2 { font: 500 clamp(26px, 3.6vw, 33px)/1.18 var(--serif); margin: 0; letter-spacing: -0.012em; }
+  .stage > .note { color: var(--body); max-width: 62ch; margin: 0 0 20px; font-size: 16px; line-height: 1.65; }
+  .stage > .note b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- window frames (product layer) ---------- */
+  .frame { background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; box-shadow: 0 1px 2px rgba(35,40,25,.05), 0 12px 32px -18px rgba(35,40,25,.18); overflow: hidden; }
+  .titlebar { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--hairline); background: var(--card); }
+  .titlebar .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--hairline); }
+  .titlebar .tname { font-size: 12px; color: var(--faint); margin-left: 6px; }
+  .titlebar .tright { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .titlebar.lock { background: var(--paper); }
+  .titlebar.lock .tname { color: var(--muted); }
+  .est { font: 400 11px var(--mono); color: var(--faint); }
+  .screen { padding: 18px 20px 22px; background: var(--paper); }
+  .screen.white { background: var(--card); }
+
+  .chip { display: inline-block; border: 1px solid var(--hairline); background: var(--card); border-radius: 12px; padding: 2px 12px; font-size: 12px; color: var(--muted); }
+  .chip.risk { border-color: var(--sienna); color: var(--sienna); font-family: var(--mono); }
+  .chip.pine { border-color: var(--pine); color: var(--pine); }
+
+  /* Today */
+  .today-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 2px 14px; }
+  .today-head h3 { font-size: 16px; margin: 0; letter-spacing: -0.01em; }
+  .seg { display: inline-flex; border: 1px solid var(--hairline); background: var(--card); border-radius: 12px; overflow: hidden; margin-left: auto; }
+  .seg span { font-size: 12px; color: var(--muted); padding: 3px 12px; }
+  .seg span.active { background: var(--pine-wash); color: var(--pine); font-weight: 600; }
+  .declare { background: var(--card); border: 1px solid var(--hairline); border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; display: flex; justify-content: space-between; gap: 12px; }
+  .declare .task { font-weight: 600; font-size: 14px; }
+  .declare .sub { font-size: 12px; color: var(--muted); }
+  .declare .count { font: 600 14px var(--mono); color: var(--gold); text-align: right; white-space: nowrap; }
+  .chain { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .step { font-size: 10.5px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--hairline); color: var(--muted); background: var(--card); }
+  .step.done { border-color: var(--pine); color: var(--pine); }
+  .step.open { border-color: var(--pine); color: var(--pine); background: var(--pine-wash); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .step.open { animation: none; } }
+  .composer { background: var(--card); border: 1px dashed var(--hairline); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--faint); margin-top: 4px; }
+  .composer b { color: var(--ink); font-weight: 500; }
+
+  /* Lock window: write */
+  .rubricdots { display: flex; gap: 5px; }
+  .rubricdots i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--hairline); background: var(--card); }
+  .scaffold { background: var(--card); border: 1px solid var(--hairline); border-radius: 10px; padding: 18px 20px; }
+  .scaffold .prompt { color: var(--faint); font-size: 13px; margin: 14px 0 4px; }
+  .scaffold .prompt:first-child { margin-top: 0; }
+  .scaffold .typed { font-size: 14px; }
+  .scaffold .caret { display: inline-block; width: 1.5px; height: 15px; background: var(--pine); vertical-align: -2px; }
+  .lockfoot { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--hairline); background: var(--card); border-radius: 10px; padding: 6px 16px; font: 500 13px var(--sans); color: var(--ink); }
+  .btn.primary { background: var(--pine); border-color: var(--pine); color: #F7F3E8; }
+  .btn.quiet { color: var(--muted); font-weight: 400; }
+  .btn.quiet.picked { border-color: var(--pine); color: var(--pine); background: var(--pine-wash); }
+  .abandon { margin-left: auto; font-size: 12px; color: var(--sienna); }
+  .abandon small { color: var(--faint); }
+
+  /* Gap map */
+  .coverage { display: flex; align-items: center; gap: 7px; margin-bottom: 14px; }
+  .coverage .lbl { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .coverage i { width: 9px; height: 9px; border-radius: 50%; }
+  .coverage i.full { background: var(--pine); } .coverage i.half { border: 2px solid var(--gold); background: var(--card); } .coverage i.empty { border: 2px solid var(--hairline); background: var(--card); }
+  .gm { background: var(--card); border: 1px solid var(--hairline); border-radius: 10px; padding: 4px 0; }
+  .gm .line { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 7px 18px 7px 10px; font-size: 14px; }
+  .gm .mark { text-align: center; font-size: 12px; line-height: 1.6; }
+  .gm .line.solid .mark { color: var(--pine); }
+  .gm .line.vague { background: var(--gold-wash); } .gm .line.vague .mark { color: var(--gold); }
+  .gm .line.vague .t { border-bottom: 2px solid var(--gold); padding-bottom: 1px; }
+  .gm .line.wrong { background: var(--sienna-wash); } .gm .line.wrong .mark { color: var(--sienna); }
+  .gm .line.wrong .t { text-decoration: line-through; text-decoration-color: var(--sienna); text-decoration-thickness: 1.5px; }
+  .gm .line.missing { border: 1.5px dashed var(--hairline); border-left: 0; border-right: 0; }
+  .gm .line.missing .t { color: var(--faint); font-style: italic; }
+  .push { margin: 2px 18px 10px 36px; font-size: 12.5px; border-left: 2px solid var(--hairline); padding: 4px 12px; color: var(--muted); }
+  .push.gold { border-color: var(--gold); } .push.rust { border-color: var(--sienna); }
+  .push b { color: var(--ink); font-weight: 600; }
+  .push .cite { font: 400 11px var(--mono); color: var(--faint); display: block; margin-top: 2px; }
+  .gm-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+
+  /* Re-study */
+  .study { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .study { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--hairline); border-radius: 10px; padding: 14px 16px; font-size: 13px; }
+  .panel h4 { margin: 0 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+  .panel.tutor { border-color: var(--gold); background: var(--gold-wash); }
+  .panel .code { font: 400 12px/1.6 var(--mono); background: var(--paper); border: 1px solid var(--hairline); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+  .msg { border-radius: 8px; padding: 7px 10px; margin-top: 8px; background: var(--card); border: 1px solid var(--hairline); font-size: 12.5px; }
+  .msg.you { border-color: var(--gold); }
+  .timer { font: 600 13px var(--mono); color: var(--gold); }
+
+  /* Debrief */
+  .debrief { display: grid; grid-template-columns: 1fr 1fr; gap: 0; background: var(--card); border: 1px solid var(--hairline); border-radius: 10px; overflow: hidden; }
+  @media (max-width: 640px) { .debrief { grid-template-columns: 1fr; } }
+  .debrief .col { padding: 14px 18px; font-size: 13px; }
+  .debrief .col + .col { border-left: 1px solid var(--hairline); }
+  @media (max-width: 640px) { .debrief .col + .col { border-left: 0; border-top: 1px solid var(--hairline); } }
+  .debrief h4 { margin: 0 0 10px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); font-weight: 600; }
+  .debrief .col.expert h4 { color: var(--pine); }
+  .debrief li { margin-bottom: 8px; }
+  .debrief li .why { display: block; color: var(--muted); font-size: 12px; }
+  .passbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--hairline); background: var(--pine-wash); font-size: 13px; color: var(--pine); font-weight: 600; }
+
+  /* Review & debug compact frames */
+  .findings { font-size: 13px; }
+  .findings .f { display: grid; grid-template-columns: 20px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--hairline); }
+  .findings .f:last-child { border-bottom: 0; }
+  .findings .sev { color: var(--sienna); font: 600 11px var(--mono); }
+  .findings .posted { font: 400 11px var(--mono); color: var(--pine); }
+  .kv { font: 400 12px var(--mono); color: var(--muted); }
+
+  /* Per-gate rigidity bars */
+  .gatebar { display: grid; grid-template-columns: 70px 1fr; gap: 14px; align-items: start; padding: 13px 2px; border-bottom: 1px solid var(--hairline); }
+  .gatebar:last-child { border-bottom: 0; }
+  .gatebar .gname { font-weight: 600; font-size: 13px; padding-top: 2px; }
+  .bar { position: relative; height: 6px; background: var(--hairline); border-radius: 3px; margin: 9px 0 8px; }
+  .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pine); border-radius: 3px; }
+  .bar .notch { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--card); }
+  .bar .handle { position: absolute; top: 50%; transform: translate(-50%,-50%); width: 16px; height: 16px; border-radius: 50%; background: var(--card); border: 2.5px solid var(--pine); box-shadow: 0 1px 3px rgba(35,40,25,.2); }
+  .bar .floorstop { position: absolute; top: -5px; width: 3px; height: 16px; border-radius: 2px; background: var(--sienna); }
+  .bar.queued .fill { background: var(--gold); } .bar.queued .handle { border-color: var(--gold); }
+  .barlabels { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); }
+  .barlabels span.on { color: var(--pine); font-weight: 600; }
+  .barmeaning { font-size: 12px; color: var(--muted); margin-top: 5px; }
+  .barmeaning .custom { color: var(--pine); font-weight: 600; }
+  .barmeaning .queue { color: var(--gold); }
+  .barmeaning .floor { color: var(--sienna); }
+
+  /* real-app screenshots */
+  .shotgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 680px) { .shotgrid { grid-template-columns: 1fr; } }
+  .shot { background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px rgba(35,40,25,.05), 0 12px 32px -18px rgba(35,40,25,.18); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot figcaption { padding: 10px 14px; font-size: 13.5px; color: var(--body); border-top: 1px solid var(--hairline); }
+  .shot figcaption b { color: var(--ink); font-weight: 600; }
+  .shot figure { margin: 0; }
+
+  /* flow rail between stages */
+  .rail { display: flex; justify-content: center; margin: 40px 0 -74px; }
+  .rail i { width: 1.5px; height: 70px; background: var(--hairline); }
+
+  .foot { margin-top: 80px; border-top: 1px solid var(--hairline); padding-top: 20px; color: var(--faint); font-size: 12.5px; display: flex; gap: 16px; flex-wrap: wrap; }
+  .foot b { color: var(--muted); font-weight: 600; }
+
+  /* ---------- mobile: nothing shrinks below readable ---------- */
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px 72px; }
+    .hero { min-height: auto; padding: 56px 0 28px; }
+    .hero h1 { font-size: 34px; }
+    .hero p { font-size: 16px; }
+    .herodemo { max-width: 100%; }
+    .hd-lock { margin-left: 10px; }
+    .stage-head h2 { font-size: 22px; }
+    .frame, .shot { margin-left: -8px; margin-right: -8px; }
+    .screen { padding: 14px 12px; }
+    .termcard { font-size: 11.5px; }
+    .rulechips { gap: 6px; }
+    .rulechip { font-size: 12px; }
+    .lockfoot { flex-wrap: wrap; gap: 8px; }
+    .gm-foot { flex-wrap: wrap; gap: 8px; }
+    .foot { gap: 10px; font-size: 12px; }
+  }
+  .realshot { width: 100%; border: 1px solid var(--hairline); border-radius: 14px; box-shadow: 0 16px 44px -18px rgba(35,40,25,.25); display: block; }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="brand"><img src="lasso-logo.svg" alt="" width="34" height="34" style="display:block"><span class="wordmark">Lasso</span></div>
+    <h1>You can’t ship<br><span style="color:#8FA06E">what you can’t explain.</span></h1>
+    <p>Lasso adds required checkpoints to your build process. At each one, you explain what you're building in your own words. Everything stays locked until you get it right. And if you're missing something, Lasso teaches it to you, then you try again.</p>
+
+    <div class="herodemo" id="demo" data-step="0" aria-label="Demo: a prompt is held until you explain your understanding">
+      <div class="termcard hd-term"><span class="p">~/app $</span> claude<br><span class="hd-prompt">&gt; wire up the payment webhook</span><br><span class="p hd-held">⏸ Lasso: gate open, prompt held until you pass</span></div>
+      <div class="hd-lock">
+        <div class="lp-head">🪢 Lasso · Task gate <span style="margin-left:auto;font-weight:400;opacity:.85">closed book · ~2 min</span></div>
+        <div class="hd-body">
+          <div class="hd-label">The systems involved, and how data moves between them</div>
+          <div class="hd-ans"><span class="hd-a1">Stripe calls our webhook when a payment settles</span><span class="hd-a2"> and it updates the order.</span><span class="hd-caret"></span></div>
+          <div class="hd-gm">
+            <div class="hd-note ok">✓ entry point named</div>
+            <div class="hd-note vague">~ “it updates the order”, which <i>it</i>? The handler writes the DB directly, or through the queue?<span class="hd-cite">webhooks.ts:41</span></div>
+            <div class="hd-note miss">∅ What happens when Stripe sends the same event twice, not written</div>
+          </div>
+          <div class="hd-foot">
+            <span class="hd-rewrite">↺ Rewrite from scratch. Your draft clears</span>
+            <span class="hd-pass">✓ Passed, prompt released, build on</span>
+          </div>
+        </div>
+      </div>
+      <div class="hd-step" aria-hidden="true">
+        <span class="hd-s0">1 · You ask Claude to build something</span>
+        <span class="hd-s2">2 · Lasso holds the prompt and opens a gate</span>
+        <span class="hd-s3">3 · You explain the work, from memory</span>
+        <span class="hd-s4">4 · Lasso marks what you're missing</span>
+        <span class="hd-s5">5 · Get it right and the prompt goes through</span>
+      </div>
+    </div>
+
+    <p style="margin-top:14px"><a href="mailto:rishi.sheth@accelitude.com?subject=Lasso%20for%20Mac" style="display:inline-block;background:var(--pine);color:#F7F3E8;text-decoration:none;font-weight:600;font-size:15px;padding:11px 22px;border-radius:11px">Reach out to download</a></p>
+    <p style="margin:8px 0 0;font-size:12.5px;color:var(--faint)">Email for the build. Signed and notarized. macOS 12+, Apple Silicon.</p>
+    <div class="rhythm" aria-label="A session: the gate appears for minutes, disappears for hours, returns at the next moment work moves">
+      <span class="r-node r-start">› new task</span>
+      <span class="r-flow"></span>
+      <span class="r-node r-gate">task gate<small>3 min</small></span>
+      <span class="r-flow long"></span>
+      <span class="r-node r-gate">review gate<small>7 min</small></span>
+      <span class="r-flow"></span>
+      <span class="r-node r-merge">✓ merged</span>
+    </div>
+  </header>
+
+  <div style="margin-top:72px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)">One task, start to finish</div>
+  <!-- 1 · TODAY -->
+  <section class="stage" id="s1" style="margin-top:14px">
+    <div class="stage-head"><span class="n">1</span><h2>Your tasks live in Lasso</h2></div>
+    <p class="note">A simple list of what you're building, with a deadline and where each task stands.</p>
+    <img class="realshot" src="shots/01-today.jpg" alt="The real Today screen: declared tasks, deadlines, stakes, and the gate chain">
+  </section>
+  <section class="stage" id="how">
+    <div class="stage-head"><span class="n">→</span><h2>How it fits your day</h2></div>
+    <p class="note" style="max-width:68ch">You work the way you always do: Claude, your editor, GitHub. When work is about to move forward, like sending a prompt, opening a PR, or merging, Lasso stops and asks you to explain it. If you can, you keep moving. If you can't, it shows you exactly what you missed, teaches it, and you try again. There is no way around a gate.</p>
+  </section>
+  <div class="rail" aria-hidden="true"><i></i></div>
+
+  <!-- 2 · TAKEOVER -->
+  <section class="stage" id="s2">
+    <div class="stage-head"><span class="n">2</span><h2>A gate takes over your screen</h2></div>
+    <p class="note">It only appears when work is about to move. Closed book: no notes, no code, no pasting. If you really understand something, you can say it in your own words.</p>
+    <img class="realshot" src="shots/02-attempt.jpg" alt="The real gate: examiner-written questions and an empty answer box, from memory only">
+  </section>
+  <div class="rail" aria-hidden="true"><i></i></div>
+
+  <!-- 3 · WRITE -->
+
+  <!-- 4 · GAP MAP -->
+  <section class="stage" id="s4">
+    <div class="stage-head"><span class="n">4</span><h2>It shows you what you missed, then teaches it</h2></div>
+    <p class="note">A check for what you got right, an X for what you missed. Then Lasso fills in the gap: a short lesson, no time limit. Your tools stay open the whole time. Only moving forward stays locked, until you can answer again and pass.</p>
+    <img class="realshot" src="shots/03-checklist.jpg" alt="The real verdict: a green check for what landed, red x rows with one pushback each">
+  </section>
+  
+  <div class="rail" aria-hidden="true"><i></i></div>
+
+  <!-- 6 · PASS + DEBRIEF -->
+  <section class="stage" id="s6">
+    <div class="stage-head"><span class="n">5</span><h2>Pass, and the work unlocks</h2></div>
+    <p class="note">You see your answer next to what an expert would say. Then your prompt goes through and you keep building.</p>
+    <img class="realshot" src="shots/07-passed.jpg" alt="The real pass debrief: your answer beside what an expert also covers">
+  </section>
+  <div class="rail" aria-hidden="true"><i></i></div>
+
+  <!-- 7 · REVIEW -->
+  <section class="stage" id="s7">
+    <div class="stage-head"><span class="n">6</span><h2>No merge until you understand the change</h2></div>
+    <p class="note">Before a PR can merge, you review it yourself, in your own tools. Lasso checks your review against what's actually in the code.</p>
+    <img class="realshot" src="shots/08-review.jpg" alt="The real review gate: the diff, line flagging, and the tests question">
+  </section>
+  <div class="rail" aria-hidden="true"><i></i></div>
+
+  <!-- 8 · DEBUG -->
+  
+
+  <!-- 9 · PER-GATE BARS -->
+  <section class="stage" id="s9">
+    <div class="stage-head"><span class="n">7</span><h2>You choose how strict it is</h2></div>
+    <p class="note">Each gate has a difficulty you control. Making it harder applies right away. Making it easier takes 48 hours, so you can't loosen it in a weak moment.</p>
+    <img class="realshot" src="shots/12-settings.jpg" alt="The real Settings: setup card and one difficulty bar per gate">
+  </section>
+  <div class="rail" aria-hidden="true"><i></i></div>
+
+  <!-- REAL APP -->
+  
+
+  <!-- 10 · THE RAILS -->
+  <section class="stage" id="s10">
+    <div class="stage-head"><span class="n">8</span><h2>Skipping your understanding isn’t an option</h2></div>
+    <p class="note">Pass your gates and Lasso costs nothing. Sneak past one and it charges you real money.</p>
+    <div class="frame">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="tname">Lasso · ledger</span></div>
+      <div class="screen">
+        <div class="declare" style="border-color:var(--pine)">
+          <div><div class="task">Dedupe webhook deliveries</div><div class="sub">shipped 4:48 pm · every gate passed</div></div>
+          <div class="count" style="color:var(--pine)">$0<div class="sub" style="font-family:var(--sans);font-weight:400">nothing charged</div></div>
+        </div>
+        <div class="declare" style="border-color:var(--sienna); margin-bottom:0">
+          <div><div class="task">Push to dev at 2:11 pm, no gate on record</div><div class="sub">pushed without passing the gate · it fires before your next prompt</div></div>
+          <div class="count" style="color:var(--sienna)">−$25<div class="sub" style="font-family:var(--sans);font-weight:400">skipping charged</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span><b>Fullscreen takeover</b>: no close button, pulls focus back</span>
+      <span><b>From memory</b>: leave mid-answer and the attempt resets</span>
+      <span><b>If Lasso goes down</b>: nothing auto-passes, nothing is charged</span>
+      <span><b>Three gates</b>: context before work · design for big changes · review before merge</span>
+    </div>
+    <div class="foot" style="border-top:none;margin-top:12px;padding-top:0">
+      <span>Built by <a href="https://rishisheth.xyz" style="color:inherit">Rishi Sheth</a></span>
+    </div>
+  </section>
+  <div style="margin:150px 0 40px;text-align:center">
+    <img src="lasso-logo.svg" alt="" width="38" height="38" style="display:block;margin:0 auto 22px">
+    <p style="margin:0;font:500 clamp(28px,4.5vw,40px)/1.25 var(--serif);color:var(--ink);letter-spacing:-0.015em">No understanding,<br>no delegation, no merge.</p>
+    <p style="margin:14px 0 0;color:var(--muted);font-size:15px">Lasso</p>
+  </div>
+</div>
+<script>
+(function () {
+  var demo = document.getElementById('demo');
+  if (!demo) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    demo.setAttribute('data-step', '4'); // static: the gap-map moment
+    return;
+  }
+  // step: 0 blank → 1 prompt typed → 2 held → 3 lock pops, answer shown → 4 gap map + rewrite → 5 cleared + pass → loop
+  var dwell = [900, 1200, 1300, 2200, 4200, 2400], step = 0;
+  function next() {
+    step = (step + 1) % 6;
+    demo.setAttribute('data-step', String(step));
+    setTimeout(next, dwell[step]);
+  }
+  setTimeout(next, dwell[0]);
+})();
+(function () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -8% 0px' });
+  document.querySelectorAll('.stage').forEach(function (el) { io.observe(el); });
+})();
+</script>
